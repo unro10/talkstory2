@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TalkStory Studio</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --app-bg:#15181d;
+    --panel-bg:#1d2128;
+    --panel-border:#2a2f38;
+    --text-main:#e8eaed;
+    --text-sub:#8b929e;
+    --accent:#5b8cff;
+    --accent-hover:#4676ec;
+    --danger:#e5533d;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--app-bg);color:var(--text-main);
+    font-family:"Apple SD Gothic Neo","Malgun Gothic","Pretendard",system-ui,-apple-system,sans-serif;}
+
+  .app{max-width:1180px;margin:0 auto;padding:24px 20px 60px;}
+
+  .topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:22px;}
+  .topbar h1{font-size:20px;margin:0;letter-spacing:.2px;font-weight:700;}
+  .topbar .sub{font-size:12px;color:var(--text-sub);margin-top:2px;}
+
+  .messenger-tabs{display:flex;gap:8px;background:var(--panel-bg);padding:5px;border-radius:12px;border:1px solid var(--panel-border);}
+  .tab{border:none;background:transparent;color:var(--text-sub);padding:8px 16px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;}
+  .tab.active{background:var(--accent);color:#fff;}
+  .tab:not(.active):hover{color:var(--text-main);background:#262b34;}
+
+  .workspace{display:grid;grid-template-columns:400px 1fr;gap:24px;align-items:start;}
+  @media (max-width: 860px){ .workspace{grid-template-columns:1fr;} }
+
+  .phone-wrap{position:sticky;top:20px;display:flex;flex-direction:column;align-items:center;gap:10px;}
+  .phone-frame{width:390px;max-width:100%;border-radius:34px;padding:14px 10px;background:#0c0e12;border:1px solid #2a2f38;box-shadow:0 20px 50px rgba(0,0,0,.45);}
+  .phone-inner{border-radius:22px;overflow:hidden;background:#000;}
+
+  #chatPreview{
+    width:100%;
+    height:640px;
+    overflow-y:auto;
+    padding:14px 10px 20px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  #chatPreview::-webkit-scrollbar{width:6px;}
+  #chatPreview::-webkit-scrollbar-thumb{background:rgba(0,0,0,.2);border-radius:6px;}
+
+  .hint{font-size:11px;color:var(--text-sub);text-align:center;max-width:390px;line-height:1.5;}
+
+  /* ---------- editor panel ---------- */
+  .editor-panel{background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:16px;padding:20px;}
+  .editor-panel h2{font-size:14px;margin:0 0 12px;color:var(--text-main);font-weight:700;}
+  .editor-panel h2.sub-h{margin-top:22px;}
+  .field-row{margin-bottom:10px;}
+  select, input[type=text], input[type=number], input:not([type]), textarea{
+    width:100%;background:#12151a;border:1px solid #2a2f38;color:var(--text-main);
+    padding:9px 11px;border-radius:9px;font-size:13px;font-family:inherit;outline:none;
+  }
+  select:focus, input:focus, textarea:focus{border-color:var(--accent);}
+  textarea{resize:vertical;min-height:56px;}
+  #msgFields > * + *{margin-top:8px;}
+  .side-select{display:flex;gap:14px;font-size:12.5px;color:var(--text-sub);padding:2px 2px;}
+  .side-select label{display:flex;align-items:center;gap:5px;cursor:pointer;}
+  .extra-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .avatar-row{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-sub);}
+  .avatar-row input[type=file]{font-size:11px;color:var(--text-sub);padding:0;border:none;}
+  #avatarPreviewWrap img{width:30px;height:30px;border-radius:50%;object-fit:cover;vertical-align:middle;}
+
+  .primary-btn{margin-top:14px;width:100%;background:var(--accent);color:#fff;border:none;
+    padding:11px;border-radius:10px;font-size:13.5px;font-weight:700;cursor:pointer;transition:.15s;}
+  .primary-btn:hover{background:var(--accent-hover);}
+  hr{border:none;border-top:1px solid var(--panel-border);margin:20px 0;}
+
+  .split-label{display:block;font-size:12px;color:var(--text-sub);margin-bottom:6px;}
+  .split-label input{margin-top:6px;width:100px;}
+  .save-btn{margin-top:14px;width:100%;background:#22c55e;color:#06210f;border:none;
+    padding:12px;border-radius:10px;font-size:13.5px;font-weight:800;cursor:pointer;transition:.15s;}
+  .save-btn:hover{background:#1caf51;}
+  .save-btn:disabled{opacity:.5;cursor:not-allowed;}
+  .status-text{font-size:12px;color:var(--text-sub);margin-top:10px;min-height:16px;}
+
+  .msg-list{margin-top:18px;max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;}
+  .msg-list-item{display:flex;align-items:center;gap:8px;background:#12151a;border:1px solid #262b34;
+    border-radius:8px;padding:7px 9px;font-size:11.5px;color:var(--text-sub);}
+  .msg-list-item .li-text{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-main);}
+  .msg-list-item button{background:none;border:none;color:var(--text-sub);cursor:pointer;font-size:12px;padding:2px 4px;}
+  .msg-list-item button:hover{color:var(--text-main);}
+  .msg-list-item button.li-del:hover{color:var(--danger);}
+  .empty-list{font-size:12px;color:var(--text-sub);text-align:center;padding:14px 0;}
+
+  /* =====================================================
+     CHAT BUBBLE STYLES (also used inside offscreen capture)
+     ===================================================== */
+  .msg-row{display:flex;flex-direction:column;position:relative;max-width:100%;}
+  .msg-row.left{align-items:flex-start;}
+  .msg-row.right{align-items:flex-end;}
+  .row-inline{display:flex;align-items:flex-end;gap:6px;max-width:82%;}
+  .msg-row.right .row-inline{flex-direction:row-reverse;}
+  .avatar{width:36px;height:36px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;
+    justify-content:center;font-size:15px;font-weight:700;color:#fff;overflow:hidden;}
+  .avatar img{width:100%;height:100%;object-fit:cover;}
+  .name-icon{width:16px;height:16px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;
+    font-size:10px;flex-shrink:0;overflow:hidden;}
+  .name-icon img{width:100%;height:100%;object-fit:cover;border-radius:5px;}
+  .sender-name{font-size:11.5px;font-weight:600;margin:0 0 3px 2px;display:flex;align-items:center;gap:4px;}
+  .msg-row.right .sender-name{margin:0 2px 3px 0;flex-direction:row-reverse;}
+  .bubble-col{display:flex;flex-direction:column;min-width:0;}
+  .msg-row.right .bubble-col{align-items:flex-end;}
+  .bubble{padding:9px 12px;border-radius:16px;font-size:14px;line-height:1.4;white-space:pre-wrap;
+    word-break:break-word;outline:none;cursor:text;max-width:230px;}
+  .meta{font-size:10px;line-height:1.3;white-space:nowrap;padding-bottom:2px;text-align:center;}
+  .msg-controls{display:none;gap:3px;position:absolute;top:-10px;background:#12151a;border:1px solid #2a2f38;
+    border-radius:7px;padding:2px 3px;}
+  .msg-row.left .msg-controls{left:0;}
+  .msg-row.right .msg-controls{right:0;}
+  .msg-row:hover .msg-controls{display:flex;}
+  .msg-controls button{background:none;border:none;color:#8b929e;font-size:11px;cursor:pointer;padding:2px 5px;}
+  .msg-controls button:hover{color:#fff;}
+
+  .system-chip, .date-chip{align-self:center;text-align:center;margin:2px auto;padding:5px 12px;
+    border-radius:20px;font-size:11.5px;}
+
+  /* ---- KAKAO THEME ---- */
+  [data-theme="kakao"]{background:#b2c7d9;}
+  [data-theme="kakao"] .avatar{background:#8aa0b8;}
+  [data-theme="kakao"] .sender-name{color:#4a5b6d;}
+  [data-theme="kakao"] .bubble{box-shadow:0 1px 1px rgba(0,0,0,.08);}
+  [data-theme="kakao"] .msg-row.left .bubble{background:#ffffff;color:#222;border-top-left-radius:4px;}
+  [data-theme="kakao"] .msg-row.right .bubble{background:#fee500;color:#222;border-top-right-radius:4px;}
+  [data-theme="kakao"] .meta{color:#5b6b7c;}
+  [data-theme="kakao"] .system-chip{background:rgba(0,0,0,.32);color:#fff;}
+  [data-theme="kakao"] .date-chip{background:rgba(255,255,255,.55);color:#3c4a58;font-weight:600;}
+  [data-theme="kakao"] .name-icon{display:none;}
+  [data-theme="kakao"] .msg-row.right .avatar{display:none;}
+
+  /* ---- LINE THEME ---- */
+  [data-theme="line"]{background:#7f9fc6;}
+  [data-theme="line"] .avatar{display:none;}
+  [data-theme="line"] .sender-name{color:#1e2c40;font-weight:700;}
+  [data-theme="line"] .name-icon{display:none;}
+  [data-theme="line"] .msg-row.left .bubble{background:#ffffff;color:#222;}
+  [data-theme="line"] .msg-row.right .bubble{background:#a3e065;color:#1f2d10;}
+  [data-theme="line"] .bubble{border-radius:16px;}
+  [data-theme="line"] .meta{color:#eef3fb;}
+  [data-theme="line"] .system-chip{background:rgba(255,255,255,.35);color:#1e2c40;}
+  [data-theme="line"] .date-chip{background:rgba(255,255,255,.4);color:#1e2c40;font-weight:600;}
+
+  .capture-stage{position:fixed;left:-9999px;top:0;width:390px;padding:14px 10px 20px;display:flex;
+    flex-direction:column;gap:12px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div>
+      <h1>TalkStory Studio</h1>
+      <div class="sub">카카오톡 · LINE 톡썰 제작기 — 채팅창만 그대로 이미지로 저장</div>
+    </div>
+    <div class="messenger-tabs">
+      <button class="tab active" data-theme="kakao">💬 카카오톡</button>
+      <button class="tab" data-theme="line">💚 LINE</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div class="phone-wrap">
+      <div class="phone-frame">
+        <div class="phone-inner">
+          <div id="chatPreview" data-theme="kakao"></div>
+        </div>
+      </div>
+      <div class="hint">저장 시 이 채팅창 영역만 이미지로 캡처됩니다. 말풍선을 클릭하면 바로 수정할 수 있어요.</div>
+    </div>
+
+    <div class="editor-panel">
+      <h2>메시지 추가</h2>
+      <div class="field-row">
+        <select id="msgKind">
+          <option value="msg">대화 메시지</option>
+          <option value="system">시스템 메시지</option>
+          <option value="date">날짜 구분선</option>
+        </select>
+      </div>
+
+      <div id="msgFields">
+        <input id="nickname" type="text" placeholder="닉네임">
+        <textarea id="msgText" placeholder="메시지 입력..." rows="2"></textarea>
+        <div class="side-select">
+          <label><input type="radio" name="side" value="left" checked> ◀ 왼쪽(상대)</label>
+          <label><input type="radio" name="side" value="right"> 오른쪽(나) ▶</label>
+        </div>
+        <div class="extra-row">
+          <input id="msgTime" type="text" placeholder="시간 (예: 오후 3:24)">
+          <input id="msgRead" type="text" placeholder="읽음표시 (예: 1)">
+        </div>
+        <div class="avatar-row">
+          <label style="flex:1;">프로필 사진 첨부
+            <input id="avatarFile" type="file" accept="image/*">
+          </label>
+          <span id="avatarPreviewWrap"></span>
+        </div>
+      </div>
+
+      <div id="systemFields" style="display:none;">
+        <input id="systemText" type="text" placeholder="예: 철수님이 나갔습니다.">
+      </div>
+
+      <div id="dateFields" style="display:none;">
+        <input id="dateText" type="text" placeholder="예: 2026년 7월 14일">
+      </div>
+
+      <button id="addBtn" class="primary-btn">+ 메시지 추가</button>
+
+      <div class="msg-list" id="msgListBox"></div>
+
+      <hr>
+      <h2 class="sub-h">이미지로 내보내기</h2>
+      <label class="split-label">이미지 한 장당 최대 대화 수
+        <input id="splitCount" type="number" min="1" max="10" value="10">
+      </label>
+      <button id="saveBtn" class="save-btn">📷 이미지로 저장</button>
+      <p id="exportStatus" class="status-text"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const chatPreview = document.getElementById('chatPreview');
+  const msgKindSel = document.getElementById('msgKind');
+  const msgFields = document.getElementById('msgFields');
+  const systemFields = document.getElementById('systemFields');
+  const dateFields = document.getElementById('dateFields');
+  const avatarFile = document.getElementById('avatarFile');
+  const avatarPreviewWrap = document.getElementById('avatarPreviewWrap');
+  const msgListBox = document.getElementById('msgListBox');
+  const exportStatus = document.getElementById('exportStatus');
+
+  let currentTheme = 'kakao';
+  let pendingAvatar = null; // dataURL for next add
+  let seq = 1;
+
+  const state = { messages: [] };
+
+  function uid(){ return 'm' + (seq++) + '_' + Math.random().toString(36).slice(2,7); }
+
+  function nowKR(){
+    const d = new Date();
+    let h = d.getHours();
+    const ampm = h < 12 ? '오전' : '오후';
+    h = h % 12; if(h === 0) h = 12;
+    const m = String(d.getMinutes()).padStart(2,'0');
+    return ampm + ' ' + h + ':' + m;
+  }
+
+  const AV_COLORS = ['#ff8a65','#4fc3f7','#ba68c8','#81c784','#ffd54f','#7986cb','#4db6ac','#f06292'];
+  function colorForName(name){
+    let sum = 0;
+    for(let i=0;i<name.length;i++) sum += name.charCodeAt(i);
+    return AV_COLORS[sum % AV_COLORS.length];
+  }
+
+  // ---------------- seed demo messages ----------------
+  state.messages.push(
+    {id:uid(), kind:'date', text:'2026년 7월 14일'},
+    {id:uid(), kind:'msg', side:'left', name:'철수', text:'야 오늘 시간 되냐?', time: nowKR(), read:'1', avatar:null},
+    {id:uid(), kind:'msg', side:'right', name:'나', text:'ㅇㅇ 몇시에?', time: nowKR(), read:'', avatar:null},
+    {id:uid(), kind:'system', text:'철수님이 대화방에 초대되었습니다.'}
+  );
+
+  // ---------------- tab switching ----------------
+  document.querySelectorAll('.tab').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      currentTheme = btn.dataset.theme;
+      chatPreview.setAttribute('data-theme', currentTheme);
+      render();
+    });
+  });
+
+  // ---------------- kind field toggle ----------------
+  msgKindSel.addEventListener('change', ()=>{
+    const v = msgKindSel.value;
+    msgFields.style.display = v === 'msg' ? '' : 'none';
+    systemFields.style.display = v === 'system' ? '' : 'none';
+    dateFields.style.display = v === 'date' ? '' : 'none';
+  });
+
+  // ---------------- avatar upload ----------------
+  avatarFile.addEventListener('change', ()=>{
+    const f = avatarFile.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      pendingAvatar = e.target.result;
+      avatarPreviewWrap.innerHTML = '<img src="'+pendingAvatar+'">';
+    };
+    reader.readAsDataURL(f);
+  });
+
+  // ---------------- building bubble DOM ----------------
+  function buildAvatarNode(msg, small){
+    const wrap = document.createElement('div');
+    wrap.className = small ? 'name-icon' : 'avatar';
+    if(msg.avatar){
+      const img = document.createElement('img');
+      img.src = msg.avatar;
+      wrap.appendChild(img);
+    } else {
+      wrap.style.background = colorForName(msg.name || '?');
+      wrap.textContent = (msg.name || '?').trim().charAt(0);
+    }
+    return wrap;
+  }
+
+  function buildRow(msg, editable){
+    if(msg.kind === 'system'){
+      const chip = document.createElement('div');
+      chip.className = 'system-chip';
+      chip.textContent = msg.text;
+      chip.contentEditable = editable;
+      if(editable){
+        chip.addEventListener('blur', ()=>{ msg.text = chip.textContent; });
+        attachControls(chip, msg, true);
+      }
+      return chip;
+    }
+    if(msg.kind === 'date'){
+      const chip = document.createElement('div');
+      chip.className = 'date-chip';
+      chip.textContent = msg.text;
+      chip.contentEditable = editable;
+      if(editable){
+        chip.addEventListener('blur', ()=>{ msg.text = chip.textContent; });
+        attachControls(chip, msg, true);
+      }
+      return chip;
+    }
+
+    // regular message
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + msg.side;
+
+    const nameLine = document.createElement('div');
+    nameLine.className = 'sender-name';
+    nameLine.appendChild(buildAvatarNode(msg, true)); // used only for LINE theme (kakao hides via CSS)
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = msg.name || '';
+    nameLine.appendChild(nameSpan);
+
+    const inline = document.createElement('div');
+    inline.className = 'row-inline';
+
+    const av = buildAvatarNode(msg, false); // shown for kakao (LINE hides via CSS)
+
+    const bcol = document.createElement('div');
+    bcol.className = 'bubble-col';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = msg.text;
+    bubble.contentEditable = editable;
+    if(editable){
+      bubble.addEventListener('blur', ()=>{ msg.text = bubble.textContent; });
+    }
+    bcol.appendChild(bubble);
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.innerHTML = (msg.read ? '<div>'+escapeHtml(msg.read)+'</div>' : '') + '<div>'+escapeHtml(msg.time||'')+'</div>';
+
+    inline.appendChild(av);
+    inline.appendChild(bcol);
+    inline.appendChild(meta);
+
+    row.appendChild(nameLine);
+    row.appendChild(inline);
+
+    if(editable) attachControls(row, msg, false);
+    return row;
+  }
+
+  function escapeHtml(s){
+    const d = document.createElement('div');
+    d.textContent = s == null ? '' : s;
+    return d.innerHTML;
+  }
+
+  function attachControls(hostEl, msg, isChip){
+    const ctrl = document.createElement('div');
+    ctrl.className = 'msg-controls';
+    const up = document.createElement('button'); up.textContent = '↑'; up.title='위로';
+    const down = document.createElement('button'); down.textContent = '↓'; down.title='아래로';
+    const del = document.createElement('button'); del.textContent = '🗑'; del.title='삭제';
+    up.onclick = ()=> moveMsg(msg.id, -1);
+    down.onclick = ()=> moveMsg(msg.id, 1);
+    del.onclick = ()=> deleteMsg(msg.id);
+    ctrl.appendChild(up); ctrl.appendChild(down); ctrl.appendChild(del);
+    if(isChip){
+      hostEl.style.position='relative';
+    }
+    hostEl.appendChild(ctrl);
+  }
+
+  function moveMsg(id, dir){
+    const i = state.messages.findIndex(m=>m.id===id);
+    const j = i + dir;
+    if(i<0 || j<0 || j>=state.messages.length) return;
+    const tmp = state.messages[i];
+    state.messages[i] = state.messages[j];
+    state.messages[j] = tmp;
+    render();
+  }
+
+  function deleteMsg(id){
+    state.messages = state.messages.filter(m=>m.id!==id);
+    render();
+  }
+
+  // ---------------- render main preview + side list ----------------
+  function render(){
+    chatPreview.innerHTML = '';
+    state.messages.forEach(msg=>{
+      chatPreview.appendChild(buildRow(msg, true));
+    });
+    chatPreview.scrollTop = chatPreview.scrollHeight;
+    renderList();
+  }
+
+  function renderList(){
+    msgListBox.innerHTML = '';
+    if(state.messages.length === 0){
+      msgListBox.innerHTML = '<div class="empty-list">추가된 메시지가 없습니다.</div>';
+      return;
+    }
+    state.messages.forEach(msg=>{
+      const item = document.createElement('div');
+      item.className = 'msg-list-item';
+      let label;
+      if(msg.kind === 'system') label = '⚙ ' + msg.text;
+      else if(msg.kind === 'date') label = '📅 ' + msg.text;
+      else label = (msg.side==='left'?'◀':'▶') + ' ' + (msg.name||'') + ': ' + msg.text;
+      const t = document.createElement('span');
+      t.className = 'li-text';
+      t.textContent = label;
+      const del = document.createElement('button');
+      del.className = 'li-del';
+      del.textContent = '✕';
+      del.onclick = ()=> deleteMsg(msg.id);
+      item.appendChild(t);
+      item.appendChild(del);
+      msgListBox.appendChild(item);
+    });
+  }
+
+  // ---------------- add message ----------------
+  document.getElementById('addBtn').addEventListener('click', ()=>{
+    const kind = msgKindSel.value;
+    if(kind === 'msg'){
+      const name = document.getElementById('nickname').value.trim();
+      const text = document.getElementById('msgText').value.trim();
+      const side = document.querySelector('input[name=side]:checked').value;
+      const time = document.getElementById('msgTime').value.trim() || nowKR();
+      const read = document.getElementById('msgRead').value.trim();
+      if(!text){ alert('메시지 내용을 입력해주세요.'); return; }
+      state.messages.push({id:uid(), kind:'msg', side, name: name || '이름없음', text, time, read, avatar: pendingAvatar});
+      document.getElementById('msgText').value = '';
+      document.getElementById('msgTime').value = '';
+      document.getElementById('msgRead').value = '';
+      pendingAvatar = null;
+      avatarPreviewWrap.innerHTML = '';
+      avatarFile.value = '';
+    } else if(kind === 'system'){
+      const text = document.getElementById('systemText').value.trim();
+      if(!text){ alert('시스템 메시지 내용을 입력해주세요.'); return; }
+      state.messages.push({id:uid(), kind:'system', text});
+      document.getElementById('systemText').value = '';
+    } else if(kind === 'date'){
+      const text = document.getElementById('dateText').value.trim();
+      if(!text){ alert('날짜 문구를 입력해주세요.'); return; }
+      state.messages.push({id:uid(), kind:'date', text});
+      document.getElementById('dateText').value = '';
+    }
+    render();
+  });
+
+  // ---------------- export to images ----------------
+  const saveBtn = document.getElementById('saveBtn');
+  const splitCountInput = document.getElementById('splitCount');
+
+  function chunk(arr, size){
+    const out = [];
+    for(let i=0;i<arr.length;i+=size) out.push(arr.slice(i, i+size));
+    return out;
+  }
+
+  function delay(ms){ return new Promise(r=>setTimeout(r, ms)); }
+
+  async function exportImages(){
+    if(state.messages.length === 0){
+      alert('저장할 메시지가 없습니다.');
+      return;
+    }
+    let size = parseInt(splitCountInput.value, 10);
+    if(!size || size < 1) size = 10;
+    if(size > 10) size = 10;
+
+    const chunks = chunk(state.messages, size);
+    saveBtn.disabled = true;
+
+    for(let i=0;i<chunks.length;i++){
+      exportStatus.textContent = '캡처 중... (' + (i+1) + ' / ' + chunks.length + ')';
+
+      const stage = document.createElement('div');
+      stage.className = 'capture-stage';
+      stage.setAttribute('data-theme', currentTheme);
+      chunks[i].forEach(msg=>{
+        stage.appendChild(buildRow(msg, false));
+      });
+      document.body.appendChild(stage);
+
+      // let layout settle before capture
+      await delay(60);
+
+      const bgColor = getComputedStyle(stage).backgroundColor;
+      let canvas;
+      try{
+        canvas = await html2canvas(stage, { scale: 3, backgroundColor: bgColor, useCORS: true });
+      } catch(err){
+        console.error(err);
+        exportStatus.textContent = '오류가 발생했습니다. 콘솔을 확인해주세요.';
+        document.body.removeChild(stage);
+        saveBtn.disabled = false;
+        return;
+      }
+      document.body.removeChild(stage);
+
+      await new Promise(resolve=>{
+        canvas.toBlob(blob=>{
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const num = String(i+1).padStart(3,'0');
+          const prefix = currentTheme === 'kakao' ? '카카오톡' : 'LINE';
+          a.href = url;
+          a.download = 'talkstory_' + prefix + '_' + num + '.png';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(()=>URL.revokeObjectURL(url), 3000);
+          resolve();
+        }, 'image/png');
+      });
+
+      await delay(450); // avoid browser blocking rapid multi-downloads
+    }
+
+    exportStatus.textContent = '완료! 총 ' + chunks.length + '장 저장되었습니다.';
+    saveBtn.disabled = false;
+  }
+
+  saveBtn.addEventListener('click', exportImages);
+
+  // ---------------- init ----------------
+  render();
+})();
+</script>
+</body>
+</html>
